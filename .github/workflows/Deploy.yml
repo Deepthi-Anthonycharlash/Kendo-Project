@@ -40,5 +40,6 @@ jobs:
         run: |
           Import-Module WebAdministration
           Start-Website -Name KendoSample77"
+          Start-WebAppPool -Name "KendoSample77"
 
      
