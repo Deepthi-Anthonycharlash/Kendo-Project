@@ -22,13 +22,15 @@ jobs:
         shell: powershell
         run: |
           Import-Module WebAdministration
-          Stop-Website -Name "KendoSample77"          
+          Stop-Website -Name "KendoSample77"
+          Stop-WebAppPool -Name "KendoSample77"       
       - name: Clean Deployment Folder
         shell: powershell
         run: |
-              $path = "C:\inetpub\wwwroot\wss\VirtualDirectories\KendoSampleProj"
-              Get-ChildItem $path -Exclude web.config |
-              Remove-Item -Recurse -Force
+         $path = "C:\inetpub\wwwroot\wss\VirtualDirectories\KendoSampleProj"
+          if (Test-Path $path) {
+              Get-ChildItem $path -Exclude web.config | Remove-Item -Recurse -Force
+          }
       - name: Deploy Files
         shell: powershell
         run: |
