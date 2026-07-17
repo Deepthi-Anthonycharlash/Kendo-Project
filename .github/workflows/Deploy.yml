@@ -20,72 +20,59 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: publish
 
-      - name: Stop IIS Website and Application Pool
+      - name: Stop IIS, Clean Folder and Deploy
         shell: powershell
         run: |
           Import-Module WebAdministration
 
-          # Stop Website if it is running
-          $website = Get-Website -Name "KendoSample77"
+          $websiteName = "KendoSample77"
+          $appPoolName = "KendoSample77"
+          $deployPath = "C:\inetpub\wwwroot\wss\VirtualDirectories\KendoSampleProj"
+
+          # Stop Website
+          $website = Get-Website -Name $websiteName
           if ($website.State -eq "Started") {
               Write-Host "Stopping Website..."
-              Stop-Website -Name "KendoSample77"
-          }
-          else {
-              Write-Host "Website is already stopped."
+              Stop-Website -Name $websiteName
           }
 
-          # Stop Application Pool if it is running
-          $appPool = Get-WebAppPoolState -Name "KendoSample77"
+          # Stop Application Pool
+          $appPool = Get-WebAppPoolState -Name $appPoolName
           if ($appPool.Value -eq "Started") {
               Write-Host "Stopping Application Pool..."
-              Stop-WebAppPool -Name "KendoSample77"
-          }
-          else {
-              Write-Host "Application Pool is already stopped."
+              Stop-WebAppPool -Name $appPoolName
           }
 
-      - name: Clean Deployment Folder
-        shell: powershell
-        run: |
-          $path = "C:\inetpub\wwwroot\wss\VirtualDirectories\KendoSampleProj"
+          # Wait until App Pool is completely stopped
+          do {
+              Start-Sleep -Seconds 1
+              $state = (Get-WebAppPoolState -Name $appPoolName).Value
+              Write-Host "Current App Pool State: $state"
+          } while ($state -ne "Stopped")
 
-          if (Test-Path $path) {
-              Get-ChildItem $path -Exclude web.config |
+          # Wait for Windows to release file handles
+          Start-Sleep -Seconds 5
+
+          # Clean Deployment Folder
+          if (Test-Path $deployPath) {
+              Write-Host "Cleaning deployment folder..."
+              Get-ChildItem -Path $deployPath -Force -Exclude "web.config" |
                   Remove-Item -Recurse -Force
           }
 
-      - name: Deploy Files
-        shell: powershell
-        run: |
-          Copy-Item "publish\*" `
-            "C:\inetpub\wwwroot\wss\VirtualDirectories\KendoSampleProj\" `
-            -Recurse -Force
+          # Copy New Files
+          Write-Host "Deploying new files..."
+          Copy-Item "publish\*" $deployPath -Recurse -Force
 
-      - name: Start IIS Website and Application Pool
-        shell: powershell
-        run: |
-          Import-Module WebAdministration
+          # Start Application Pool
+          Write-Host "Starting Application Pool..."
+          Start-WebAppPool -Name $appPoolName
 
-          # Start Application Pool if it is stopped
-          $appPool = Get-WebAppPoolState -Name "KendoSample77"
-          if ($appPool.Value -eq "Stopped") {
-              Write-Host "Starting Application Pool..."
-              Start-WebAppPool -Name "KendoSample77"
-          }
-          else {
-              Write-Host "Application Pool is already running."
-          }
+          # Start Website
+          Write-Host "Starting Website..."
+          Start-Website -Name $websiteName
 
-          # Start Website if it is stopped
-          $website = Get-Website -Name "KendoSample77"
-          if ($website.State -eq "Stopped") {
-              Write-Host "Starting Website..."
-              Start-Website -Name "KendoSample77"
-          }
-          else {
-              Write-Host "Website is already running."
-          }
+          Write-Host "Deployment completed successfully."
 
       - name: Cleanup Downloaded Artifact
         if: always()
